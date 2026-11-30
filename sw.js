@@ -1,6 +1,6 @@
 // sw.js: makes HopUp open with no internet, and keeps a copy of the pose AI files
 // (from cdn.jsdelivr.net and storage.googleapis.com) so the hop check works offline.
-const SHELL = 'hopup-shell-v2';
+const SHELL = 'hopup-shell-v3';
 const CDN = 'hopup-cdn-v1';
 const FILES = ['./', 'index.html', 'style.css', 'app.js', 'hop.js', 'sounds.js', 'manifest.webmanifest',
   'icons/icon.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];

@@ -1,34 +1,46 @@
 # HopUp Alarm
 
-An iPhone alarm (installable web app) that only stops when the camera sees you
-**standing up and doing 3 hops**.
+An iPhone alarm that won't let you sleep through it: a siren that keeps getting louder, your
+name yelled at max volume, and (optionally) a camera check that only turns it off once it
+sees you **standing up and doing 3 hops**.
 
-- Starts loud and gets louder: 5 levels, from beeps to a full-scale two-tone siren.
-- At max it **yells your name** (iPhone's built-in voice) and the screen strobes.
-- No stop button. Pausing from the lock screen or Control Center doesn't work. Closing the app and reopening it brings the ringing straight back.
-- To turn it off: tap **I'm up**, prop the phone up, and stand back so it sees you head to toe. It takes a photo once it sees you standing, then counts 3 hops. It keeps the standing photo and a mid-hop photo as proof.
-- The hop check uses Google's MediaPipe pose model, which runs on the phone and is downloaded once, then cached for offline use. If it can't load, HopUp falls back to a basic motion check.
+Live at **https://matthew-hoke.github.io/hopup-alarm/**
 
-## Install on iPhone
+## Phone locked all night (recommended)
 
-1. Open the app's URL in **Safari**.
-2. Tap **Share**, then **Add to Home Screen**.
-3. Open HopUp from the home screen, type your name, and tap **Test it now** once.
+iOS only lets its own Clock alarm (and App Store apps) ring while the phone is locked. A web
+app can't. So the Clock alarm does the waking, and HopUp takes over once you stop it:
 
-## Every night
+1. **Clock**: add an alarm at your wake-up time, Snooze off. Add 2 backup alarms 5 and 10 minutes later.
+2. **Settings › Sounds & Haptics**: drag *Ringtone and Alert Volume* all the way up.
+3. **Shortcuts › Automation › + › Alarm › Is Stopped**: pick those alarms, *Run Immediately*, then add 3 actions:
+   - **Set Volume** to 100%
+   - **Speak Text**: your wake-up line (HopUp's setup screen writes it for you, with a Copy button)
+   - **Open URLs**: your personal HopUp link (also on the setup screen; it holds your name and settings)
+4. Lock the phone and sleep. When you stop the alarm and unlock, HopUp opens in Safari. Tap once (iPhone requires a tap before a web page can make sound) and the siren starts.
 
-1. Turn the volume all the way up. iOS doesn't let any app (web or App Store) change your volume.
-2. Plug in the charger and turn off Low Power Mode.
-3. Tap **Arm alarm** and leave HopUp open on the dark alarm screen. iOS pauses web apps that aren't on screen, so don't lock the phone or switch apps. For safety, set *Settings › Display & Brightness › Auto-Lock › Never*.
+If you open HopUp from a backup alarm after you've already passed the check, it stays quiet
+and says you're already up. A **Ring anyway** button is there for practice runs.
 
-## Limits (iOS web app)
+## Or keep HopUp open all night
 
-- It must be on screen when the alarm time comes. A native App Store alarm could ring from the lock screen, but building one needs a Mac with Xcode.
-- iOS caps loudness at your volume setting, and you can still turn the volume down with the side buttons.
-- You can always force-quit the app. It rings again the next time you open it, for up to 3 hours.
+Tap **Arm alarm** and leave HopUp on screen, plugged in. It can then start ringing by itself
+at the set time with no tap. This only works while it stays on screen.
+
+## Turning it off
+
+Choose on the setup screen:
+- **Camera + 3 hops**: prop the phone up and stand back so it sees you head to toe. It takes a photo once it sees you standing, then counts 3 hops. The check uses Google's MediaPipe pose model, which runs on the phone, is cached for offline use, and falls back to a basic motion check if it can't load.
+- **Hold a button**: hold for 3 seconds.
+
+## Limits
+
+- iOS caps loudness at the phone's volume. The Shortcut sets it to 100% when the alarm stops.
+- A powered-off iPhone can't ring at all, not even the Clock alarm.
+- You can still close Safari. The backup Clock alarms are what make it hard to go back to sleep.
 
 ## Files
 
-`index.html`, `style.css`, `app.js` (screens, sound, camera), `hop.js` (standing and hop
-detection), `sounds.js` (alarm sounds generated in code), `sw.js` (offline cache),
+`index.html`, `style.css`, `app.js` (screens, sound, camera, wake link), `hop.js` (standing
+and hop detection), `sounds.js` (alarm sounds generated in code), `sw.js` (offline cache),
 `test/hop.test.mjs` (run `node test/hop.test.mjs`).

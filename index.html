@@ -22,42 +22,59 @@
     <div id="now" class="now">--:--</div>
   </header>
 
-  <div id="installTip" class="tip hidden">
-    Install it: tap <b>Share</b> then <b>Add to Home Screen</b>, then open HopUp from your home screen.
-  </div>
-
   <label class="field">
     <span>Your name (it gets yelled)</span>
     <input id="name" autocomplete="given-name" autocapitalize="words" placeholder="Your name" maxlength="24">
   </label>
-  <div class="row">
+  <div class="field">
+    <span>Turn the alarm off with</span>
+    <div id="stopWith" class="seg">
+      <button type="button" data-v="hops">Camera + 3 hops</button>
+      <button type="button" data-v="hold">Hold a button</button>
+    </div>
+  </div>
+  <label class="field">
+    <span>Siren reaches max volume after</span>
+    <select id="ramp">
+      <option value="20">20 sec</option>
+      <option value="40">40 sec</option>
+      <option value="90">90 sec</option>
+    </select>
+  </label>
+
+  <button id="test" class="ghost">Try it now (rings in 10 sec)</button>
+  <div id="poseStatus" class="status">Hop checker: loading&hellip;</div>
+
+  <section class="card">
+    <h2>Phone locked all night <em>recommended</em></h2>
+    <p class="lead">iPhone only lets its own <b>Clock</b> alarm ring while the phone is locked, so the Clock alarm wakes you. When you stop it, a Shortcut turns the volume to max, yells your name, and opens HopUp for the siren and the turn-off check. Set this up once:</p>
+    <ol class="steps-list">
+      <li><b>Clock</b> app: add an alarm at your wake-up time and turn <b>Snooze off</b>. Add 2 backup alarms 5 and 10 minutes later.</li>
+      <li><b>Settings &rsaquo; Sounds &amp; Haptics</b>: drag <b>Ringtone and Alert Volume</b> all the way up (that's the alarm's volume).</li>
+      <li><b>Shortcuts</b> app &rsaquo; <b>Automation</b> &rsaquo; <b>+</b> &rsaquo; <b>Alarm</b> &rsaquo; <b>Is Stopped</b> &rsaquo; pick your alarms &rsaquo; <b>Run Immediately</b> &rsaquo; <b>Next</b> &rsaquo; <b>New Blank Automation</b>. Add these 3 actions in order:
+        <ol type="a">
+          <li><b>Set Volume</b> to 100%</li>
+          <li><b>Speak Text</b> with this text:
+            <div class="copyRow"><input id="speakText" readonly><button id="copySpeak" type="button" class="copy">Copy</button></div>
+          </li>
+          <li><b>Open URLs</b> with your HopUp link:
+            <div class="copyRow"><input id="wakeLink" readonly><button id="copyLink" type="button" class="copy">Copy</button></div>
+          </li>
+        </ol>
+      </li>
+      <li>Lock your phone and go to sleep. When you stop the alarm and unlock, HopUp opens in Safari. <b>Tap once</b> (iPhone requires it) and the siren starts.</li>
+    </ol>
+    <p class="note">Test it tonight: set a Clock alarm for 1 minute from now, lock the phone, and stop it when it rings. Your link has your name and settings in it, so copy it again after changing them. If Safari keeps asking for the camera: in Safari tap <b>aA &rsaquo; Website Settings &rsaquo; Camera &rsaquo; Allow</b>.</p>
+  </section>
+
+  <section class="card">
+    <h2>Or keep HopUp open all night</h2>
+    <p class="lead">Only works while HopUp stays on screen and plugged in.</p>
     <label class="field">
       <span>Wake up at</span>
       <input id="time" type="time" value="07:00">
     </label>
-    <label class="field">
-      <span>Max volume after</span>
-      <select id="ramp">
-        <option value="20">20 sec</option>
-        <option value="40">40 sec</option>
-        <option value="90">90 sec</option>
-      </select>
-    </label>
-  </div>
-
-  <button id="arm" class="big">Arm alarm</button>
-  <button id="test" class="ghost">Test it now (rings in 10 sec)</button>
-  <div id="poseStatus" class="status">Hop checker: loading&hellip;</div>
-
-  <section class="card">
-    <h2>Before bed</h2>
-    <ol>
-      <li><b>Volume all the way up</b> with the side buttons. iPhone doesn't let any app change your volume for you.</li>
-      <li><b>Plug in your charger</b> and turn off Low Power Mode.</li>
-      <li><b>Leave HopUp open</b> on the alarm screen. Don't lock the phone or switch apps: iPhone pauses web apps that aren't on screen. For safety set <i>Settings &rsaquo; Display &amp; Brightness &rsaquo; Auto-Lock &rsaquo; Never</i> tonight.</li>
-      <li><b>Run the test once</b> so you know the sound, the yelling and the hop check work on your phone.</li>
-      <li>This is a prototype: set a normal iPhone alarm 10 minutes later as a backup.</li>
-    </ol>
+    <button id="arm" class="big">Arm alarm</button>
   </section>
 
   <section id="proofs" class="card hidden">
@@ -82,7 +99,8 @@
     <div id="ringNow" class="ringNow"></div>
   </div>
   <button id="imup" class="big white">I'm up. Start the camera</button>
-  <p class="ringHelp">Prop the phone up, step back so it can see you from head to toe, then do 3 hops. The alarm only stops when you do.</p>
+  <button id="holdStop" class="hold holdStop hidden"><span class="fill"></span><span class="label">Hold 3 seconds to turn off</span></button>
+  <p id="ringHelp" class="ringHelp"></p>
 </main>
 
 <main id="challenge" class="screen hidden">
@@ -104,13 +122,14 @@
 </main>
 
 <main id="done" class="screen hidden">
-  <h1 class="doneTitle">You're up.</h1>
+  <h1 id="doneTitle" class="doneTitle">You're up.</h1>
   <p id="doneInfo" class="doneInfo"></p>
-  <div class="photos">
+  <div id="photos" class="photos">
     <figure><img id="photoStand" alt="You, standing"><figcaption>Standing</figcaption></figure>
     <figure><img id="photoAir" alt="You, mid-hop"><figcaption>Mid-hop</figcaption></figure>
   </div>
   <button id="save" class="ghost">Save photos</button>
+  <button id="ringAnyway" class="ghost hidden">Ring anyway (practice run)</button>
   <button id="back" class="big">Done</button>
 </main>
 

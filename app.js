@@ -15,7 +15,8 @@ const RING_MAX_AGE = 3 * 3600e3;
 const $ = (id) => document.getElementById(id);
 const KEY = 'hopup.v1';
 const state = Object.assign(
-  { name: '', time: '07:00', ramp: 40, alarmAt: null, ringingSince: null, facing: 'user' },
+  { name: '', time: '07:00', ramp: 40, alarmAt: null, ringingSince: null, facing: 'user',
+    stopWith: 'hops', lastDoneAt: null, fromWake: false },
   safeJSON(localStorage.getItem(KEY)) || {}
 );
 function safeJSON(s) { try { return JSON.parse(s); } catch { return null; } }
@@ -238,6 +239,7 @@ function arm(test) {
   keepAwake().then(updateArmed);
   state.alarmAt = test ? Date.now() + 10000 : nextOccurrence(state.time);
   state.ringingSince = null;
+  state.fromWake = false;
   save();
   const n = spokenName();
   if (test) speech.say('Test alarm in ten seconds.', { rate: 1, pitch: 1 });
@@ -275,6 +277,12 @@ function ring() {
 function startRinging() {
   if (current !== 'challenge') show('ringing');
   $('ringName').textContent = shownName() + '!';
+  const hops = state.stopWith !== 'hold';
+  $('imup').classList.toggle('hidden', !hops);
+  $('holdStop').classList.toggle('hidden', hops);
+  $('ringHelp').textContent = hops
+    ? 'Prop the phone up, step back so it can see you from head to toe, then do 3 hops. The alarm only stops when you do.'
+    : 'Hold the button for 3 seconds to turn the alarm off.';
   setMediaTitle('WAKE UP');
   keepAwake();
   escalate();
@@ -444,7 +452,7 @@ function onHop(me, n) {
   el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump');
   if (speech.ok) speechSynthesis.cancel();
   speech.say(['One!', 'Two!', 'Three!'][Math.min(n, 3) - 1] || 'Hop!', { rate: 1.2, pitch: 1.5 });
-  if (n >= HOPS_NEEDED) finish(me);
+  if (n >= HOPS_NEEDED) finishAlarm(me);
   else coach(`${n}! Keep going`);
 }
 
@@ -487,25 +495,43 @@ function drawSkeleton(lm, mirror, good) {
 }
 
 let lastProof = null;
-function finish(me) {
-  me.active = false;
-  step('stepHop', true);
+// me = the camera challenge (hops mode), or null when turned off with the hold button.
+function finishAlarm(me) {
+  if (me) { me.active = false; step('stepHop', true); }
   const rangFor = state.ringingSince ? Date.now() - state.ringingSince : 0;
-  state.ringingSince = null; save();
+  if (state.fromWake) state.lastDoneAt = Date.now();
+  state.ringingSince = null; state.fromWake = false; save();
   speech.stopAll(); audio.stop(); releaseAwake();
   setTimeout(stopCamera, 300);
   delete document.body.dataset.level;
   const n = spokenName();
   speech.say(`Nice. You're up${n ? ', ' + n : ''}. Good morning!`, { rate: 1, pitch: 1.1 });
 
-  const stand = me.standPhoto ? me.standPhoto.toDataURL('image/jpeg', 0.72) : '';
-  const air = me.airPhoto ? me.airPhoto.toDataURL('image/jpeg', 0.72) : '';
-  lastProof = { t: Date.now(), stand, air };
-  $('photoStand').src = stand; $('photoAir').src = air;
   const mins = Math.floor(rangFor / 60000), secs = Math.round((rangFor % 60000) / 1000);
+  $('doneTitle').textContent = 'You\'re up.';
   $('doneInfo').textContent = `Alarm off at ${fmtTime(Date.now())} after ${mins ? mins + ' min ' : ''}${secs} sec of ringing.`
-    + (me.mode === 'motion' ? ' (Checked with basic motion mode.)' : '');
-  saveProof(lastProof);
+    + (me && me.mode === 'motion' ? ' (Checked with basic motion mode.)' : '');
+  if (me) {
+    const stand = me.standPhoto ? me.standPhoto.toDataURL('image/jpeg', 0.72) : '';
+    const air = me.airPhoto ? me.airPhoto.toDataURL('image/jpeg', 0.72) : '';
+    lastProof = { t: Date.now(), stand, air };
+    $('photoStand').src = stand; $('photoAir').src = air;
+    saveProof(lastProof);
+  }
+  $('photos').classList.toggle('hidden', !me);
+  $('save').classList.toggle('hidden', !me);
+  $('ringAnyway').classList.add('hidden');
+  show('done');
+}
+
+// Opened from a backup Clock alarm after already passing the check: stay quiet.
+function showAlreadyUp() {
+  $('doneTitle').textContent = 'You\'re already up.';
+  $('doneInfo').textContent = `You turned HopUp off at ${fmtTime(state.lastDoneAt)}, so it stays quiet. `
+    + 'Your backup alarms in Clock still ring unless you switch them off there.';
+  $('photos').classList.add('hidden');
+  $('save').classList.add('hidden');
+  $('ringAnyway').classList.remove('hidden');
   show('done');
 }
 
@@ -556,16 +582,69 @@ $('flip').addEventListener('click', () => {
 });
 $('back').addEventListener('click', () => { speech.stopAll(); renderProofs(); show('setup'); });
 $('save').addEventListener('click', savePhotos);
+$('ringAnyway').addEventListener('click', () => {
+  state.lastDoneAt = null; state.fromWake = true; save();
+  audio.unlock(); speech.say(' ', { volume: 0 });
+  ring();
+});
 $('armed').addEventListener('click', (e) => { if (e.target.closest('#disarm')) return; keepAwake().then(updateArmed); audio.ensure(); });
-for (const id of ['name', 'time', 'ramp']) $(id).addEventListener('change', readInputs);
-
-const dis = $('disarm');
-let holdTimer = null;
-dis.addEventListener('pointerdown', () => { dis.classList.add('holding'); holdTimer = setTimeout(disarm, 1500); });
-for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) {
-  dis.addEventListener(ev, () => { dis.classList.remove('holding'); clearTimeout(holdTimer); });
+for (const id of ['name', 'time', 'ramp']) {
+  $(id).addEventListener('change', () => { readInputs(); updateLink(); });
 }
-dis.addEventListener('contextmenu', (e) => e.preventDefault());
+$('name').addEventListener('input', () => { readInputs(); updateLink(); });
+
+// "Turn off with" choice
+function showStopWith() {
+  for (const b of $('stopWith').querySelectorAll('button')) b.classList.toggle('on', b.dataset.v === state.stopWith);
+  $('poseStatus').classList.toggle('hidden', state.stopWith === 'hold');
+}
+$('stopWith').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  state.stopWith = b.dataset.v; save();
+  showStopWith(); updateLink();
+});
+
+// The link the Shortcuts automation opens. It carries the settings because a link opens in
+// Safari, which doesn't share storage with the home-screen copy of HopUp.
+function wakeLink() {
+  const p = new URLSearchParams({ wake: '1' });
+  if (spokenName()) p.set('n', spokenName());
+  p.set('s', state.stopWith === 'hold' ? 'b' : 'h');
+  p.set('r', String(state.ramp));
+  return `${location.origin}${location.pathname}?${p}`;
+}
+function speakText() {
+  const n = spokenName() || 'Hey';
+  return state.stopWith === 'hold' ? `${n}! Wake up! ${n}! Wake up!` : `${n}! Wake up! ${n}! Get up and do three hops!`;
+}
+function updateLink() { $('wakeLink').value = wakeLink(); $('speakText').value = speakText(); }
+function copyButton(btnId, inputId) {
+  $(btnId).addEventListener('click', () => {
+    const input = $(inputId), btn = $(btnId);
+    const ok = () => { btn.textContent = 'Copied ✓'; setTimeout(() => { btn.textContent = 'Copy'; }, 2000); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(input.value).then(ok, () => { input.select(); });
+    else { input.select(); document.execCommand('copy'); ok(); }
+  });
+}
+copyButton('copyLink', 'wakeLink');
+copyButton('copySpeak', 'speakText');
+
+function makeHold(el, ms, onDone) {
+  let timer = null;
+  el.style.setProperty('--hold', `${ms}ms`);
+  el.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    el.classList.add('holding');
+    timer = setTimeout(() => { el.classList.remove('holding'); onDone(); }, ms);
+  });
+  for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) {
+    el.addEventListener(ev, () => { el.classList.remove('holding'); clearTimeout(timer); });
+  }
+  el.addEventListener('contextmenu', (e) => e.preventDefault());
+}
+makeHold($('disarm'), 1500, disarm);
+makeHold($('holdStop'), 3000, () => { if (state.ringingSince) finishAlarm(null); });
 
 $('gate').addEventListener('click', () => {
   hideGate();
@@ -595,17 +674,30 @@ function tick() {
 }
 
 function boot() {
+  // Settings carried in the wake link (?wake=1&n=Name&s=h|b&r=40)
+  const params = new URLSearchParams(location.search);
+  const wake = params.has('wake');
+  if (params.has('n')) state.name = params.get('n').trim().slice(0, 24);
+  if (params.get('s') === 'b') state.stopWith = 'hold';
+  if (params.get('s') === 'h') state.stopWith = 'hops';
+  if ([20, 40, 90].includes(Number(params.get('r')))) state.ramp = Number(params.get('r'));
+  if (location.search) { save(); history.replaceState(null, '', location.pathname); }
+
   $('name').value = state.name;
   $('time').value = state.time;
   $('ramp').value = String(state.ramp);
-  const standalone = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
-  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.userAgent));
-  $('installTip').classList.toggle('hidden', standalone || !ios);
+  showStopWith();
+  updateLink();
   renderProofs();
   poseStatus();
 
   const now = Date.now();
-  if (state.ringingSince && now - state.ringingSince < RING_MAX_AGE) {
+  if (wake) {
+    state.alarmAt = null; state.fromWake = true; save();
+    if (state.lastDoneAt && now - state.lastDoneAt < 45 * 60e3) showAlreadyUp();
+    else if (state.ringingSince && now - state.ringingSince < RING_MAX_AGE) startRinging();
+    else ring(); // sound needs one tap first (iPhone rule); the gate asks for it
+  } else if (state.ringingSince && now - state.ringingSince < RING_MAX_AGE) {
     startRinging(); // sound needs a tap after a restart; the gate asks for it
   } else if (state.alarmAt && now >= state.alarmAt && now - state.alarmAt < RING_MAX_AGE) {
     ring();
