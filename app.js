@@ -218,7 +218,7 @@ function poseStatus() {
   const el = $('poseStatus');
   el.className = 'status'; el.textContent = 'Hop checker: loading (needs internet the first time)…';
   withTimeout(loadPose(), 45000).then(() => {
-    el.className = 'status ok'; el.textContent = 'Hop checker: ready ✓ (pose AI, works offline now)';
+    el.className = 'status ok'; el.textContent = 'Hop checker: ready ✓ (pose AI)';
   }).catch(() => {
     el.className = 'status bad'; el.textContent = 'Hop checker: pose AI didn\'t load, so it will use basic motion mode. Connect to the internet and reopen to retry.';
   });
